@@ -51,7 +51,7 @@
     <section id="self-hosting" aria-labelledby="self-hosting-title">
     <h2 id="self-hosting-title">Self-hosting</h2>
     <p>retyc-paste is a single static Go binary with the interface embedded. Storage can be a local directory or any S3-compatible bucket, and everything is configured through flags, environment variables or a YAML file.</p>
-    <div class="codeblock"><button type="button">{{i copy size-3.5 }}<span data-label>Copy</span></button><pre><code>RETYC_PASTE_PUBLIC_URL=https://paste.example.com \
+    <div class="codeblock"><button type="button">{{i copy size-3.5 }}<span data-label>{{t:js.copy}}</span></button><pre><code>RETYC_PASTE_PUBLIC_URL=https://paste.example.com \
 RETYC_PASTE_STORAGE=local \
 RETYC_PASTE_DATA_DIR=./data \
 retyc-paste serve</code></pre></div>
