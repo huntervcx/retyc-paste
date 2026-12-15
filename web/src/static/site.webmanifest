@@ -1,6 +1,6 @@
 {
-  "name": "retyc-paste",
-  "short_name": "retyc-paste",
+  "name": "%%SITE_NAME_JSON%%",
+  "short_name": "%%SITE_NAME_JSON%%",
   "description": "Zero-knowledge encrypted pastebin for humans and AI assistants.",
   "start_url": "/",
   "scope": "/",
