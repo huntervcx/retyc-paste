@@ -154,6 +154,9 @@ Precedence: flags > environment (`RETYC_PASTE_*`) > optional YAML file (`--confi
 | `RETYC_PASTE_FOOTER_LINK_URL` | `https://retyc.com/` | Footer link target (absolute `http(s)` URL); no link when empty |
 | `RETYC_PASTE_BRANDING_DIR` | | Directory whose files replace the built-in logo, icons and social image (`logo.png`, `logo.svg`, `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `og.png`) |
 | `RETYC_PASTE_THEME` | `retyc` | Colour preset: `retyc`, `emerald`, `violet`, `amber` or `slate` |
+| `RETYC_PASTE_PRIMARY_COLOR` | | Brand colour (`#rrggbb` or `#rgb`): generates the primary shade scale, the page background and the browser theme colour; empty keeps the theme preset |
+| `RETYC_PASTE_SECONDARY_COLOR` | | Secondary colour (`#rrggbb` or `#rgb`), same principle |
+| `RETYC_PASTE_LOGO_FILE` | | Logo image (PNG, SVG, JPEG or WebP, at most 2 MiB): header logo and, unless `branding_dir` has one, favicon; wins over a logo in `branding_dir` |
 | `RETYC_PASTE_CUSTOM_CSS_FILE` | | Stylesheet (at most 256 KiB) served after the theme: override the CSS variables for a custom palette |
 | `RETYC_PASTE_DEFAULT_COLOR_SCHEME` | `dark` | `dark`, `light` or `system`; a visitor's own choice wins |
 | `RETYC_PASTE_UI_HIDE` | | Comma-separated elements to hide: `ai`, `about`, `docs`, `github`, `version`, `theme_toggle`, `footer` |
@@ -186,8 +189,26 @@ custom_css_file: /etc/retyc-paste/custom.css
 ui_hide: [github, version, docs, about]
 ```
 
+The two things most people want, their colours and their logo, need no CSS and no directory:
+
+```yaml
+site_name: Acme Paste
+logo_file: /etc/retyc-paste/logo.svg   # PNG, SVG, JPEG or WebP, up to 2 MiB
+primary_color: "#0f766e"               # #rrggbb or #rgb; secondary_color works the same way
+ui_hide: [github, about]
+```
+
+- `primary_color` and `secondary_color` generate the whole 50 to 950 shade scale (and the page
+  background, the browser `theme-color`) from one colour, in OKLCH, so contrast stays usable in light
+  and dark mode: a light colour gets a darker step 600 for text. They are served as
+  `/assets/colors-<hash>.css` after the theme and before `custom_css_file`, so a custom stylesheet
+  still wins. An invalid colour stops the startup.
+- `logo_file` is the header logo (desktop and mobile, both colour schemes), served at `/logo.<ext>`,
+  and the favicon too unless `branding_dir` has a `favicon.svg` or `favicon.ico`. It takes precedence
+  over a `logo.png`/`logo.svg` of `branding_dir`.
+
 - `branding_dir` replaces the built-in files of the same name (only the names listed above are
-  read, other files are ignored with a warning). A `logo.svg` is used in the header instead of `logo.png`.
+  read, other files are ignored with a warning). A `logo.svg` is used in the header instead of `logo.png` (`logo_file` wins over both).
 - `theme` presets only override CSS custom properties. For a fully custom look, put the same
   variables in `custom_css_file` (served as `/assets/custom-<hash>.css` after the theme), for example:
 
