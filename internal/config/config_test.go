@@ -294,3 +294,68 @@ func TestParseTokens(t *testing.T) {
 		}
 	}
 }
+
+func TestCustomisationDefaults(t *testing.T) {
+	c := Default()
+	if c.SiteName != "retyc-paste" || c.FooterText != "retyc-paste — an open-source project by" ||
+		c.FooterLinkText != "Retyc" || c.FooterLinkURL != "https://retyc.com/" || c.Theme != "retyc" ||
+		c.ColorScheme != "dark" || c.BrandingDir != "" || c.CustomCSS != "" || len(c.UIHide) != 0 {
+		t.Fatalf("unexpected defaults: %+v", c)
+	}
+}
+
+func TestCustomisation(t *testing.T) {
+	dir := t.TempDir()
+	css := filepath.Join(dir, "custom.css")
+	if err := os.WriteFile(css, []byte(":root { --band-bg: #000; }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Parse(map[string]string{
+		"site_name": " Acme & Co ", "footer_text": "Run by Acme", "footer_link_text": "", "footer_link_url": "",
+		"branding_dir": dir, "theme": "Emerald", "custom_css_file": css, "default_color_scheme": "SYSTEM",
+		"ui_hide": "github, AI,ai,,version",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.SiteName != "Acme & Co" || c.FooterText != "Run by Acme" || c.FooterLinkURL != "" || c.BrandingDir != dir ||
+		c.Theme != "emerald" || c.CustomCSS != ":root { --band-bg: #000; }" || c.ColorScheme != "system" ||
+		strings.Join(c.UIHide, ",") != "ai,github,version" || !c.Hides("ai") || c.Hides("docs") {
+		t.Fatalf("config = %+v", c)
+	}
+}
+
+func TestCustomisationErrors(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "f")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	big := filepath.Join(dir, "big.css")
+	if err := os.WriteFile(big, bytes.Repeat([]byte("a"), maxCustomCSS+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		raw  map[string]string
+		key  string
+	}{
+		{"empty site name", map[string]string{"site_name": ""}, "site_name"},
+		{"long site name", map[string]string{"site_name": strings.Repeat("a", 65)}, "site_name"},
+		{"control in site name", map[string]string{"site_name": "a\nb"}, "site_name"},
+		{"control in footer text", map[string]string{"footer_text": "a\tb"}, "footer_text"},
+		{"javascript link", map[string]string{"footer_link_url": "javascript:alert(1)"}, "footer_link_url"},
+		{"relative link", map[string]string{"footer_link_url": "/about"}, "footer_link_url"},
+		{"missing branding dir", map[string]string{"branding_dir": filepath.Join(dir, "nope")}, "branding_dir"},
+		{"branding dir is a file", map[string]string{"branding_dir": file}, "branding_dir"},
+		{"bad theme", map[string]string{"theme": "../x"}, "theme"},
+		{"missing css", map[string]string{"custom_css_file": filepath.Join(dir, "nope.css")}, "custom_css_file"},
+		{"large css", map[string]string{"custom_css_file": big}, "custom_css_file"},
+		{"bad scheme", map[string]string{"default_color_scheme": "blue"}, "default_color_scheme"},
+		{"unknown ui element", map[string]string{"ui_hide": "ai,nope"}, "ui_hide"},
+	} {
+		if _, err := Parse(tc.raw); err == nil || !strings.Contains(err.Error(), tc.key) {
+			t.Errorf("%s: err = %v", tc.name, err)
+		}
+	}
+}
