@@ -60,6 +60,7 @@ its own domain.
 - QR code of the share link, generated in the browser (the key never leaves it), to hand a paste to a phone.
 - Optional title and language, encrypted with the text: syntax highlighting (detected
   when not given), coloured diffs and a Markdown preview, all rendered in the browser.
+- Web UI in English and French, picked from the browser's language (see [Languages](#languages)).
 - Preview before publishing: see the paste as its readers will, before it is encrypted and sent.
 - Local filesystem or any S3-compatible storage (AWS, RustFS, Garage, Ceph, Scaleway, OVH...).
 - REST API, CLI (`create`, `get`), MCP server (hosted or local over stdio) and a zero-knowledge
@@ -159,7 +160,9 @@ Precedence: flags > environment (`RETYC_PASTE_*`) > optional YAML file (`--confi
 | `RETYC_PASTE_LOGO_FILE` | | Logo image (PNG, SVG, JPEG or WebP, at most 2 MiB): header logo and, unless `branding_dir` has one, favicon; wins over a logo in `branding_dir` |
 | `RETYC_PASTE_CUSTOM_CSS_FILE` | | Stylesheet (at most 256 KiB) served after the theme: override the CSS variables for a custom palette |
 | `RETYC_PASTE_DEFAULT_COLOR_SCHEME` | `dark` | `dark`, `light` or `system`; a visitor's own choice wins |
-| `RETYC_PASTE_UI_HIDE` | | Comma-separated elements to hide: `ai`, `about`, `docs`, `github`, `version`, `theme_toggle`, `footer` |
+| `RETYC_PASTE_DEFAULT_LANGUAGE` | `en` | Interface language when the visitor's browser asks for none of the enabled ones (see [Languages](#languages)) |
+| `RETYC_PASTE_LANGUAGES` | all | Comma-separated enabled languages (must include the default one), for example `en,fr` |
+| `RETYC_PASTE_UI_HIDE` | | Comma-separated elements to hide: `ai`, `about`, `docs`, `github`, `version`, `theme_toggle`, `language_picker`, `footer` |
 | `RETYC_PASTE_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. `debug` adds the `client` (rate-limited address) and `peer` addresses to the request log, to check the reverse proxy setup; they are never logged otherwise |
 | `RETYC_PASTE_LOG_FORMAT` | `text` | `text` or `json` |
 
@@ -228,6 +231,29 @@ ui_hide: [github, about]
   and the in-page WebMCP tools (the hosted `/mcp` endpoint is governed by `RETYC_PASTE_MCP_ENABLED`).
 - The site name appears in the interface, titles and manifest; the long explanatory texts of the
   About and Docs pages still describe retyc-paste.
+
+### Languages
+
+The web interface (pages, texts, `<title>` and social cards) is translated at build time and every
+language is a static, crawlable page. English and French are included. For each page request the
+server picks the language from, in order:
+
+1. the `?lang=fr` query parameter,
+2. the `lang` cookie, set by the language picker in the header,
+3. the browser's `Accept-Language` header (quality values are honoured, `fr-CA` matches `fr`),
+4. `RETYC_PASTE_DEFAULT_LANGUAGE` (`en` unless you change it).
+
+Only enabled languages count (`RETYC_PASTE_LANGUAGES`, all by default). The response carries
+`Content-Language` and `Vary: Accept-Language, Cookie`, and the pages link their translations with
+`hreflang` alternates. The picker disappears when a single language is enabled, or with
+`ui_hide: [language_picker]`. Your own `site_name` and a custom `footer_text` are shown as is in every
+language; the default footer text is translated.
+
+To add a language, copy `web/src/i18n/en.json` to `web/src/i18n/<lang>.json` (a two or three letter
+code), translate the values (keep the `{placeholders}` and the HTML tags), set `meta.name` to the
+language's own name, translate `web/src/pages/about.html` and `docs.html` to `about.<lang>.html` and
+`docs.<lang>.html`, then rebuild (`make build`). `bun test` checks that a catalog has the same keys and
+placeholders as the English one; a missing key falls back to English with a build warning.
 
 ### Health probes and metrics
 
