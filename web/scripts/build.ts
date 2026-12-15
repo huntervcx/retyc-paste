@@ -166,6 +166,14 @@ function translator(lang: string): (key: string) => string {
     return en;
   };
 }
+/**
+ * Text that mentions the AI features: when the catalog has a `<key>_no_ai` variant, both are
+ * written in ui markers and the server keeps the one matching ui_hide=ai.
+ */
+function aiAware(tr: (key: string) => string, key: string, map: (s: string) => string = (s) => s): string {
+  if (catalogs[SOURCE_LANG]![`${key}_no_ai`] === undefined) return map(tr(key));
+  return `<!--ui:ai-->${map(tr(key))}<!--/ui:ai--><!--ui:!ai-->${map(tr(`${key}_no_ai`))}<!--/ui:!ai-->`;
+}
 /** Keys with the "js." prefix are shipped to the browser, in each page. */
 function clientCatalog(tr: (key: string) => string): Catalog {
   return Object.fromEntries(Object.keys(catalogs[SOURCE_LANG]!).filter((k) => k.startsWith("js.")).map((k) => [k, tr(k)]));
@@ -290,10 +298,15 @@ const pages: Page[] = [
 for (const lang of langs) {
   const tr = translator(lang);
   for (const p of pages) {
-    const title = `${tr(`page.${p.src}.title`)} — ${DEFAULT_NAME}`;
-    if (title.length > 60) throw new Error(`${lang}/${p.out}: title must be ≤ 60 chars with the brand last`);
-    const desc = tr(`page.${p.src}.description`).replaceAll(NAME, DEFAULT_NAME);
-    if (desc.length > 155) throw new Error(`${lang}/${p.out}: description is ${desc.length} chars (max 155)`);
+    for (const suffix of ["", "_no_ai"]) {
+      const tkey = `page.${p.src}.title${suffix}`;
+      const dkey = `page.${p.src}.description${suffix}`;
+      if (suffix && catalogs[SOURCE_LANG]![tkey] === undefined && catalogs[SOURCE_LANG]![dkey] === undefined) continue;
+      const title = `${tr(catalogs[SOURCE_LANG]![tkey] === undefined ? `page.${p.src}.title` : tkey)} — ${DEFAULT_NAME}`;
+      if (title.length > 60) throw new Error(`${lang}/${p.out}: title must be ≤ 60 chars with the brand last`);
+      const desc = tr(catalogs[SOURCE_LANG]![dkey] === undefined ? `page.${p.src}.description` : dkey).replaceAll(NAME, DEFAULT_NAME);
+      if (desc.length > 155) throw new Error(`${lang}/${p.out}: description is ${desc.length} chars (max 155)`);
+    }
   }
 }
 
@@ -341,8 +354,8 @@ async function renderPages(urls: { css: string; app: string; theme: string; mdWo
       html = expand(html)
         .replaceAll("{{lang}}", lang)
         .replaceAll("{{og_locale}}", esc(tr("meta.og_locale")))
-        .replaceAll("{{title}}", `${esc(tr(`page.${p.src}.title`))} — ${NAME}`)
-        .replaceAll("{{description}}", esc(tr(`page.${p.src}.description`)))
+        .replaceAll("{{title}}", `${aiAware(tr, `page.${p.src}.title`, esc)} — ${NAME}`)
+        .replaceAll("{{description}}", aiAware(tr, `page.${p.src}.description`, esc))
         .replaceAll("{{robots}}", p.robots ?? (p.path ? "index, follow" : "noindex, nofollow"))
         .replace("{{canonical}}", p.path ? `<link rel="canonical" href="${href}">` : "")
         .replace("{{alternates}}", alternates)

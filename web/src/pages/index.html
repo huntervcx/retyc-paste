@@ -4,7 +4,7 @@
     <!-- Editor -->
     <section x-show="noResult" class="rise" aria-labelledby="new-title">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 id="new-title" class="text-xl font-bold tracking-tight text-highlighted sm:text-2xl">{{t:index.h1}}</h1>
+        <h1 id="new-title" class="text-xl font-bold tracking-tight text-highlighted sm:text-2xl"><!--ui:ai-->{{t:index.h1}}<!--/ui:ai--><!--ui:!ai-->{{t:index.h1_no_ai}}<!--/ui:!ai--></h1>
         <span class="badge badge-primary hidden cursor-help sm:inline-flex" title="{{t:index.zk_tip|attr}}">
           {{i shield-check size-4 }} <span>{{t:index.zk}}</span>
         </span>
