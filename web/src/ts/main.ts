@@ -1,6 +1,7 @@
 import Alpine from "@alpinejs/csp";
 import aiSetup from "./aisetup";
 import create from "./create";
+import { t } from "./i18n";
 import { copyText } from "./util";
 import view from "./view";
 import { browserEnv, initWebMCP } from "./webmcp";
@@ -55,7 +56,7 @@ document.addEventListener("click", async (e) => {
   const label = btn.querySelector("[data-label]");
   if (await copyText(btn.parentElement?.querySelector("pre")?.textContent ?? "") && label) {
     const prev = label.textContent;
-    label.textContent = "Copied";
+    label.textContent = t("js.copied");
     setTimeout(() => (label.textContent = prev), 1500);
   }
 });
