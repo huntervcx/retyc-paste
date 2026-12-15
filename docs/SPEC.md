@@ -363,7 +363,34 @@ look. Everything is applied once at startup to the embedded frontend (root HTML 
 | `LOGO_FILE` | empty | One image (PNG, SVG, JPEG or WebP, at most 2 MiB, checked by its content, not its name) used as the logo. It is served at the stable root path `/logo.<ext>` (`png`, `svg`, `jpg` or `webp`) and used by the header on desktop and mobile in both colour schemes. It takes precedence over a `logo.png`/`logo.svg` of `BRANDING_DIR`. Unless `BRANDING_DIR` provides `favicon.svg` or `favicon.ico`, it is also the favicon (the `<link rel="icon">` tags are rewritten with the right `type`); a PNG logo also replaces the `apple-touch-icon` and, unless `BRANDING_DIR` provides `icon-192.png` or `icon-512.png`, the icons of the web manifest, an SVG logo the SVG icon of the manifest. Other built-in icons and `og.png` are unchanged. An unreadable, oversized or mistyped file fails the startup. |
 | `CUSTOM_CSS_FILE` | empty | Operator stylesheet (UTF-8, at most 256 KiB) served as the content-hashed, immutable same-origin asset `/assets/custom-<hash>.css`, linked after the theme. It is the way to build a fully custom theme: override the same custom properties (`--color-cornflower-blue-*` primary palette, `--color-jacaranda-*` secondary palette, `--band-bg`, `--band-bg-deep`, `--page-light-from`, `--page-light-to`, `--page-light-glow`, `--ui-*`). |
 | `DEFAULT_COLOR_SCHEME` | `dark` | `dark`, `light` or `system` (follows `prefers-color-scheme`). Used until a visitor picks a scheme with the toggle (stored in the browser). |
-| `UI_HIDE` | empty | Comma-separated list of elements to remove: `ai` (the "Use with AI" button, its dialog, the AI/MCP promo blocks of the home page and the WebMCP tool registration in the page), `about` (links, the `/about` page, which answers 404, and its sitemap entry), `docs` (same for `/docs`), `github` (GitHub links), `version` (footer version), `theme_toggle` (dark/light buttons), `footer` (the whole footer). Unknown values fail the startup. |
+| `DEFAULT_LANGUAGE`, `LANGUAGES` | `en`, all available | See "Languages" below. |
+| `UI_HIDE` | empty | Comma-separated list of elements to remove: `ai` (the "Use with AI" button, its dialog, the AI/MCP promo blocks of the home page and the WebMCP tool registration in the page), `about` (links, the `/about` page, which answers 404, and its sitemap entry), `docs` (same for `/docs`), `github` (GitHub links), `version` (footer version), `theme_toggle` (dark/light buttons), `language_picker` (the language selector; it is also absent when a single language is enabled), `footer` (the whole footer). Unknown values fail the startup. |
+
+### Languages
+
+The web UI is translated at build time. Each language is a message catalog `web/src/i18n/<lang>.json`
+(flat keys, `{name}` placeholders; `en` is the source of truth). The build renders every page once
+per language: English at the usual paths (`index.html`...), the others under `i18n/<lang>/` in the
+embedded files, which the server never serves as root files. Long prose pages (about, docs) may
+be translated as a whole in `web/src/pages/<lang>/<page>.html`. A key or page missing from a
+non-English language falls back to English with a build warning. `locales.json` lists the languages
+of a build (code, native name, `og:locale`).
+
+| Key (env form) | Default | Effect |
+|---|---|---|
+| `DEFAULT_LANGUAGE` | `en` | Language used when nothing else matches. Must be an available and enabled language. |
+| `LANGUAGES` | all available | Comma-separated enabled languages (must include `DEFAULT_LANGUAGE`). Unknown codes fail the startup. |
+
+Per HTML page request (pages, the paste page and the 404 page) the language is the first match of:
+the `lang` query parameter (if enabled), the `lang` cookie (if enabled), the `Accept-Language`
+header (q-values honoured, `q=0` ignored, the primary subtag is matched: `fr-CA` gives `fr`), then
+`DEFAULT_LANGUAGE`. The response carries `Content-Language` and `Vary: Accept-Language, Cookie`.
+The header language picker (hidden with a single language, or with `UI_HIDE=language_picker`)
+stores the choice in the `lang` cookie (`Path=/; Max-Age=31536000; SameSite=Lax`, `Secure` over
+https). Localized pages set `<html lang>`, `og:locale` and `hreflang` alternates
+(`?lang=xx`, plus `x-default`). Operator texts (`SITE_NAME`, a non-default `FOOTER_TEXT`) are
+used verbatim in every language; the default footer text is translated. The page language does
+not affect the API, the crypto format or paste contents.
 
 Shade scale of `PRIMARY_COLOR` and `SECONDARY_COLOR`: the colour is converted to OKLCH and the
 other steps keep its hue and (fading towards both ends) its chroma, following a fixed lightness
