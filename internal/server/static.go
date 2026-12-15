@@ -58,6 +58,7 @@ const (
 	themeColorPlaceholder    = "%%THEME_COLOR%%"    // content of <meta name="theme-color">
 	iconLinksPlaceholder     = "%%ICON_LINKS%%"     // <link rel="icon"> and apple-touch-icon tags
 	manifestIconsPlaceholder = "%%MANIFEST_ICONS%%" // items of the "icons" array of the web manifest
+	langOptionsPlaceholder   = "%%LANG_OPTIONS%%"   // <option> list of the language picker
 )
 
 // defaultThemeColor is the theme-color of the stock look (the dark header colour).
@@ -72,6 +73,10 @@ const defaultBrand = `retyc<span class="text-primary">-paste</span>`
 const (
 	// themesFile is written by the frontend build: theme name to stylesheet URL.
 	themesFile = "themes.json"
+	// localesFile is written by the frontend build: the languages of the build (see locale).
+	localesFile = "locales.json"
+	// localesDir holds the pages of the languages other than the source language (sourceLanguage).
+	localesDir = "i18n/"
 	// maxBrandingFile bounds each file of branding_dir.
 	maxBrandingFile = config.MaxLogoFile
 )
@@ -94,6 +99,17 @@ var (
 		return m
 	}()
 	uiMarker = regexp.MustCompile(`<!--/?ui:!?[a-z_]+-->`)
+)
+
+// uiHidden reports whether a UI element is removed: hidden by ui_hide, or useless as it is
+// (a language picker offering a single language).
+type uiHidden func(feature string) bool
+
+// langBlocks match the <!--lang:xx-->...<!--/lang:xx--> regions of the pages (hreflang alternates),
+// kept only for the enabled languages.
+var (
+	langMarker = regexp.MustCompile(`<!--/?lang:[a-z]+-->`)
+	langBlock  = regexp.MustCompile(`(?s)<!--lang:([a-z]+)-->.*?<!--/lang:[a-z]+-->`)
 )
 
 // extraTypes covers extensions missing from some mime tables.
@@ -140,6 +156,10 @@ type static struct {
 	themes map[string]string // theme name to stylesheet URL ("" for the built-in look)
 
 	branded map[string]bool // root files supplied by branding_dir
+
+	locales map[string]locale // languages of the build
+	langs   []string          // enabled languages, source language first
+	defLang string            // language when nothing else matches (default_language)
 }
 
 // staticOptions are the startup-time rewrites applied to the built frontend.
@@ -175,6 +195,9 @@ func loadStatic(fsys fs.FS, o staticOptions) (*static, error) {
 	if fsys == nil {
 		if o.Config.Theme != config.DefaultTheme {
 			return nil, st.unknownTheme(o.Config.Theme)
+		}
+		if err := st.withLanguages(o.Config); err != nil {
+			return nil, err
 		}
 		return st, nil
 	}
@@ -223,6 +246,12 @@ func loadStatic(fsys fs.FS, o staticOptions) (*static, error) {
 		}
 	}
 	if err := st.loadThemes(); err != nil {
+		return nil, err
+	}
+	if err := st.loadLocales(); err != nil {
+		return nil, err
+	}
+	if err := st.withLanguages(o.Config); err != nil {
 		return nil, err
 	}
 	if err := st.withBrandingDir(o.Config.BrandingDir, o.Log); err != nil {
@@ -510,23 +539,39 @@ func (st *static) withBranding(cfg *config.Config, themeLinks, themeColor string
 	if err != nil {
 		return err
 	}
-	repl := strings.NewReplacer(
-		siteNamePlaceholder, html.EscapeString(cfg.SiteName),
-		siteNameJSONPlaceholder, string(nameJSON[1:len(nameJSON)-1]), // only the wrapping quotes
-		siteBrandPlaceholder, brand,
-		logoSrcPlaceholder, logo,
-		footerTextPlaceholder, html.EscapeString(cfg.FooterText),
-		footerLinkPlaceholder, link,
-		colorSchemePlaceholder, cfg.ColorScheme,
-		uiHidePlaceholder, strings.Join(cfg.UIHide, ","),
-		themeLinksPlaceholder, themeLinks,
-		themeColorPlaceholder, themeColor,
-		iconLinksPlaceholder, st.iconLinks(cfg.Logo),
-		manifestIconsPlaceholder, st.manifestIcons(cfg.Logo),
-	)
+	hidden := func(feature string) bool {
+		return cfg.Hides(feature) || (feature == "language_picker" && len(st.langs) < 2)
+	}
+	icons, manifestIcons := st.iconLinks(cfg.Logo), st.manifestIcons(cfg.Logo)
+	// One replacer per language: only the footer text and nothing else depends on it.
+	repls := make(map[string]*strings.Replacer, len(st.langs))
+	for _, lang := range st.langs {
+		footer := cfg.FooterText
+		if footer == config.DefaultFooterText {
+			footer = st.locales[lang].FooterText
+		}
+		repls[lang] = strings.NewReplacer(
+			siteNamePlaceholder, html.EscapeString(cfg.SiteName),
+			siteNameJSONPlaceholder, string(nameJSON[1:len(nameJSON)-1]), // only the wrapping quotes
+			siteBrandPlaceholder, brand,
+			logoSrcPlaceholder, logo,
+			footerTextPlaceholder, html.EscapeString(footer),
+			footerLinkPlaceholder, link,
+			colorSchemePlaceholder, cfg.ColorScheme,
+			uiHidePlaceholder, strings.Join(cfg.UIHide, ","),
+			themeLinksPlaceholder, themeLinks,
+			themeColorPlaceholder, themeColor,
+			iconLinksPlaceholder, icons,
+			manifestIconsPlaceholder, manifestIcons,
+			langOptionsPlaceholder, st.languageOptions(),
+		)
+	}
 	for _, page := range []string{"about", "docs"} {
 		if cfg.Hides(page) {
 			delete(st.files, page+".html")
+			for _, lang := range st.langs {
+				delete(st.files, localizedName(lang, page+".html"))
+			}
 		}
 	}
 	for name, a := range st.files {
@@ -539,7 +584,14 @@ func (st *static) withBranding(cfg *config.Config, themeLinks, themeColor string
 		}
 		data := a.plain.data
 		if isHTML || name == "sitemap.xml" {
-			data = applyUI(data, cfg)
+			data = applyUI(data, hidden)
+		}
+		if isHTML {
+			data = applyLanguages(data, st.langs)
+		}
+		repl := repls[fileLanguage(name)]
+		if repl == nil {
+			repl = repls[st.defLang] // root files of the source language when it is disabled
 		}
 		data = []byte(repl.Replace(string(data)))
 		if bytes.Equal(data, a.plain.data) {
@@ -554,18 +606,34 @@ func (st *static) withBranding(cfg *config.Config, themeLinks, themeColor string
 
 // applyUI removes the regions of the hidden UI elements, and the regions meant for
 // when an element is shown (<!--ui:!name-->) otherwise, then drops the remaining markers.
-func applyUI(data []byte, cfg *config.Config) []byte {
+func applyUI(data []byte, hidden uiHidden) []byte {
 	if !bytes.Contains(data, []byte("<!--")) {
 		return data
 	}
 	for _, f := range config.UIFeatures {
 		drop := f
-		if !cfg.Hides(f) {
+		if !hidden(f) {
 			drop = "!" + f
 		}
 		data = uiBlocks[drop].ReplaceAll(data, nil)
 	}
 	return uiMarker.ReplaceAll(data, nil)
+}
+
+// applyLanguages drops the language regions (hreflang alternates) of the disabled languages and
+// the markers of the others.
+func applyLanguages(data []byte, enabled []string) []byte {
+	if !bytes.Contains(data, []byte("<!--lang:")) {
+		return data
+	}
+	data = langBlock.ReplaceAllFunc(data, func(m []byte) []byte {
+		name := string(langBlock.FindSubmatch(m)[1])
+		if !slices.Contains(enabled, name) {
+			return nil
+		}
+		return m
+	})
+	return langMarker.ReplaceAll(data, nil)
 }
 
 // withOrigin replaces the origin placeholder in the root text files (pages,
@@ -703,7 +771,7 @@ func (st *static) serve(w http.ResponseWriter, r *http.Request, a *asset, status
 	v := &a.plain
 	h := w.Header()
 	if a.br != nil || a.gz != nil {
-		h.Add("Vary", "Accept-Encoding")
+		addVary(h, "Accept-Encoding")
 		ae := r.Header.Get("Accept-Encoding")
 		switch {
 		case a.br != nil && acceptsEncoding(ae, "br"):
@@ -731,10 +799,17 @@ func writeBody(w http.ResponseWriter, r *http.Request, status int, data []byte) 
 	}
 }
 
-// servePage serves an HTML page, or the fallback page if the frontend is missing.
+// servePage serves an HTML page in the negotiated language (see static.negotiate), or the
+// fallback page if the frontend is missing.
 func (s *Server) servePage(w http.ResponseWriter, r *http.Request, name string, status int) {
 	s.originTrial(w.Header())
-	if a, ok := s.static.files[name]; ok {
+	lang := s.static.negotiate(r)
+	if a, ok := s.static.page(lang, name); ok {
+		h := w.Header()
+		h.Set("Content-Language", lang)
+		if len(s.static.langs) > 1 {
+			addVary(h, "Accept-Language", "Cookie")
+		}
 		s.static.serve(w, r, a, status, cachePage)
 		return
 	}
@@ -794,9 +869,11 @@ func (s *Server) handleRootFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-	if a, ok := s.static.files[name]; ok {
+	// The pages of the other languages are only served through language negotiation.
+	if a, ok := s.static.files[name]; ok && !strings.HasPrefix(name, localesDir) {
 		if strings.HasPrefix(a.ctype, "text/html") {
-			s.originTrial(w.Header())
+			s.servePage(w, r, name, http.StatusOK)
+			return
 		}
 		s.static.serve(w, r, a, http.StatusOK, cacheRootFile)
 		return

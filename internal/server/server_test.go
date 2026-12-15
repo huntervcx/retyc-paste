@@ -705,7 +705,7 @@ func TestStatic(t *testing.T) {
 		{"/assets/missing.js", "", 404, "<html>404</html>", cachePage, ""},
 		{"/nope", "", 404, "<html>404</html>", cachePage, ""},
 		{"/.gitkeep", "", 404, "<html>404</html>", cachePage, ""},
-		{"/index.html", "", 200, "<html>index</html>", cacheRootFile, ""},
+		{"/index.html", "", 200, "<html>index</html>", cachePage, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.path+" "+tt.ae, func(t *testing.T) {

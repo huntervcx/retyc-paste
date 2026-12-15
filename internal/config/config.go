@@ -41,6 +41,7 @@ const maxCustomCSS = 256 << 10
 const (
 	DefaultSiteName   = "retyc-paste"
 	DefaultTheme      = "retyc"
+	DefaultLanguage   = "en"
 	DefaultFooterText = "retyc-paste — an open-source project by"
 )
 
@@ -48,7 +49,7 @@ const (
 var ColorSchemes = []string{"dark", "light", "system"}
 
 // UIFeatures lists the accepted values of ui_hide.
-var UIFeatures = []string{"ai", "about", "docs", "github", "version", "theme_toggle", "footer"}
+var UIFeatures = []string{"ai", "about", "docs", "github", "version", "theme_toggle", "language_picker", "footer"}
 
 // Never is the expiration label for pastes that never expire.
 const Never = "never"
@@ -125,6 +126,8 @@ type Config struct {
 	CustomCSS             string   // operator stylesheet, read from custom_css_file ("" disables)
 	ColorScheme           string   // default colour scheme: dark, light or system
 	UIHide                []string // hidden UI elements, a subset of UIFeatures
+	DefaultLanguage       string   // language used when the visitor expresses no preference; checked against the build by the server
+	Languages             []string // enabled languages, empty for all of the build; includes DefaultLanguage
 	LogLevel              slog.Level
 	LogFormat             string // "text" or "json"
 }
@@ -208,6 +211,8 @@ var keys = []key{
 	{"logo_file", "", "logo image (PNG, SVG, JPEG or WebP, at most 2 MiB): header logo, and favicon unless branding_dir has one"},
 	{"custom_css_file", "", "stylesheet served after the theme, to override its CSS variables or restyle the pages"},
 	{"default_color_scheme", "dark", "colour scheme before the visitor picks one: dark, light or system"},
+	{"default_language", DefaultLanguage, "web UI language when the visitor expresses no (supported) preference"},
+	{"languages", "", "comma-separated web UI languages to offer (default: all of the build; must include default_language)"},
 	{"ui_hide", "", "comma-separated UI elements to hide: " + strings.Join(UIFeatures, ", ")},
 	{"log_level", "info", "log level: debug, info, warn, error"},
 	{"log_format", "text", "log format: text or json"},
@@ -572,6 +577,23 @@ func Parse(raw map[string]string) (*Config, error) {
 		}
 	}
 	slices.Sort(c.UIHide)
+	c.DefaultLanguage = strings.ToLower(get("default_language"))
+	if !validLanguage(c.DefaultLanguage) {
+		fail("default_language", fmt.Errorf("invalid language code %q", c.DefaultLanguage))
+	}
+	for part := range strings.SplitSeq(strings.ToLower(get("languages")), ",") {
+		part = strings.TrimSpace(part)
+		switch {
+		case part == "":
+		case !validLanguage(part):
+			fail("languages", fmt.Errorf("invalid language code %q", part))
+		case !slices.Contains(c.Languages, part):
+			c.Languages = append(c.Languages, part)
+		}
+	}
+	if len(c.Languages) > 0 && !slices.Contains(c.Languages, c.DefaultLanguage) {
+		fail("languages", fmt.Errorf("must include default_language %q", c.DefaultLanguage))
+	}
 	if err := c.LogLevel.UnmarshalText([]byte(get("log_level"))); err != nil {
 		fail("log_level", fmt.Errorf("invalid level %q", get("log_level")))
 	}
@@ -582,6 +604,11 @@ func Parse(raw map[string]string) (*Config, error) {
 		return nil, fmt.Errorf("invalid configuration: %w", errors.Join(errs...))
 	}
 	return c, nil
+}
+
+// validLanguage reports whether s looks like a language code (two or three lowercase letters).
+func validLanguage(s string) bool {
+	return len(s) >= 2 && len(s) <= 3 && strings.Trim(s, "abcdefghijklmnopqrstuvwxyz") == ""
 }
 
 func hasControl(s string) bool {

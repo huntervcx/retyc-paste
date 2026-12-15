@@ -326,6 +326,19 @@ func TestCustomisation(t *testing.T) {
 	}
 }
 
+func TestLanguages(t *testing.T) {
+	if c := Default(); c.DefaultLanguage != "en" || len(c.Languages) != 0 {
+		t.Fatalf("defaults: %+v", c)
+	}
+	c, err := Parse(map[string]string{"default_language": " FR", "languages": "en, FR,,fr", "ui_hide": "language_picker"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.DefaultLanguage != "fr" || strings.Join(c.Languages, ",") != "en,fr" || !c.Hides("language_picker") {
+		t.Fatalf("config = %+v", c)
+	}
+}
+
 func TestCustomisationErrors(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "f")
@@ -359,6 +372,9 @@ func TestCustomisationErrors(t *testing.T) {
 		{"text logo", map[string]string{"logo_file": file}, "logo_file"},
 		{"bad scheme", map[string]string{"default_color_scheme": "blue"}, "default_color_scheme"},
 		{"unknown ui element", map[string]string{"ui_hide": "ai,nope"}, "ui_hide"},
+		{"bad default language", map[string]string{"default_language": "fr_CA"}, "default_language"},
+		{"bad language", map[string]string{"languages": "en,../x"}, "languages"},
+		{"languages without the default", map[string]string{"default_language": "fr", "languages": "en"}, "languages"},
 	} {
 		if _, err := Parse(tc.raw); err == nil || !strings.Contains(err.Error(), tc.key) {
 			t.Errorf("%s: err = %v", tc.name, err)
