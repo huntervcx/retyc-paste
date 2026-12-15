@@ -92,6 +92,23 @@ async function css(): Promise<{ url: string; fonts: Record<string, string> }> {
   return { url: await emit("app", "css", text), fonts };
 }
 
+/**
+ * Colour presets (src/themes/<name>.css, only CSS custom properties) emitted as hashed assets.
+ * dist/themes.json maps each selectable theme to its stylesheet URL ("" for the built-in look):
+ * the server reads it to validate `theme` and to link the chosen preset.
+ */
+async function themes(): Promise<Record<string, string>> {
+  const out: Record<string, string> = { retyc: "" };
+  for (const f of (await readdir(join(src, "themes"))).sort()) {
+    if (!f.endsWith(".css")) continue;
+    const name = f.slice(0, -4);
+    if (name === "retyc") throw new Error("themes/retyc.css: the default theme has no stylesheet");
+    const text = (await Bun.file(join(src, "themes", f)).text()).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").trim();
+    out[name] = await emit(`theme-${name}`, "css", text);
+  }
+  return out;
+}
+
 // ---------- Templates ----------
 interface IconSet {
   width?: number;
@@ -345,6 +362,7 @@ const [app, theme, mdWorker, style] = await Promise.all([
 ]);
 await renderPages({ css: style.url, app, theme, mdWorker, fonts: style.fonts });
 await cp(join(src, "static"), dist, { recursive: true });
+await Bun.write(join(dist, "themes.json"), JSON.stringify(await themes(), null, 2) + "\n");
 await sitemap();
 const n = await precompress();
 
