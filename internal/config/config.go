@@ -119,6 +119,9 @@ type Config struct {
 	FooterLinkURL         string   // footer link target, absolute http(s) URL
 	BrandingDir           string   // directory of files overriding the built-in root images ("" disables)
 	Theme                 string   // built-in colour preset name; checked against the build by the server
+	PrimaryColor          string   // primary brand colour as #rrggbb ("" keeps the theme colours)
+	SecondaryColor        string   // secondary brand colour as #rrggbb ("" keeps the theme colours)
+	Logo                  *Logo    // image of logo_file (nil disables)
 	CustomCSS             string   // operator stylesheet, read from custom_css_file ("" disables)
 	ColorScheme           string   // default colour scheme: dark, light or system
 	UIHide                []string // hidden UI elements, a subset of UIFeatures
@@ -200,6 +203,9 @@ var keys = []key{
 	{"footer_link_url", "https://retyc.com/", "footer link URL, absolute http(s) (empty: no link)"},
 	{"branding_dir", "", "directory whose files (logo.png, logo.svg, favicon.svg, favicon.ico, apple-touch-icon.png, icon-192.png, icon-512.png, og.png) replace the built-in ones"},
 	{"theme", DefaultTheme, "built-in colour preset: retyc, emerald, violet, amber or slate"},
+	{"primary_color", "", "primary colour (#rrggbb or #rgb): the shade scale and the page background are generated from it (empty: theme colours)"},
+	{"secondary_color", "", "secondary colour (#rrggbb or #rgb), same principle"},
+	{"logo_file", "", "logo image (PNG, SVG, JPEG or WebP, at most 2 MiB): header logo, and favicon unless branding_dir has one"},
 	{"custom_css_file", "", "stylesheet served after the theme, to override its CSS variables or restyle the pages"},
 	{"default_color_scheme", "dark", "colour scheme before the visitor picks one: dark, light or system"},
 	{"ui_hide", "", "comma-separated UI elements to hide: " + strings.Join(UIFeatures, ", ")},
@@ -515,6 +521,29 @@ func Parse(raw map[string]string) (*Config, error) {
 	c.Theme = strings.ToLower(get("theme"))
 	if c.Theme == "" || strings.Trim(c.Theme, "abcdefghijklmnopqrstuvwxyz0123456789-") != "" {
 		fail("theme", fmt.Errorf("invalid theme name %q", c.Theme))
+	}
+	for _, k := range []string{"primary_color", "secondary_color"} {
+		v := get(k)
+		if v == "" {
+			continue
+		}
+		hex, err := hexColor(v)
+		if err != nil {
+			fail(k, err)
+			continue
+		}
+		if k == "primary_color" {
+			c.PrimaryColor = hex
+		} else {
+			c.SecondaryColor = hex
+		}
+	}
+	if v := get("logo_file"); v != "" {
+		logo, err := ReadLogo(v)
+		if err != nil {
+			fail("logo_file", err)
+		}
+		c.Logo = logo
 	}
 	if v := get("custom_css_file"); v != "" {
 		switch data, err := os.ReadFile(v); { //nolint:gosec // operator-supplied path
