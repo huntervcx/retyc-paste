@@ -329,7 +329,7 @@ Flags > env (`RETYC_PASTE_*`) > optional YAML file (`--config`). Keys (env form)
 `ALLOW_NEVER`, `ALLOW_SERVER_ENCRYPTION`, `RATE_CREATE` (`2/m`: one paste every 30 s), `RATE_CREATE_BURST` (`2`), `RATE_CREATE_GLOBAL` (`1000/h`),
 `RATE_READ` (`120/m`), `RATE_READ_BURST`, `RATE_MCP` (`10/m`), `RATE_MCP_BURST`,
 `TRUSTED_PROXIES`, `PURGE_INTERVAL`, `MCP_ENABLED`, `MCP_MAX_CONCURRENT` (`4`),
-`WEBMCP_ORIGIN_TRIAL`, `CSP`, `HEAD_HTML_FILE`, `LOG_LEVEL`, `LOG_FORMAT` (`text`|`json`). `PUBLIC_URL` is an origin (no path).
+`WEBMCP_ORIGIN_TRIAL`, `CSP`, `HEAD_HTML_FILE`, the customisation keys below, `LOG_LEVEL`, `LOG_FORMAT` (`text`|`json`). `PUBLIC_URL` is an origin (no path).
 `WEBMCP_ORIGIN_TRIAL` is a comma-separated list of browser Origin Trial tokens (base64), each
 sent as an `Origin-Trial` response header on HTML pages, to enable WebMCP (§10) in browsers
 that gate it behind a trial.
@@ -344,6 +344,26 @@ scripts and styles are refused by the default policy, and the origin of an exter
 be allowed in `CSP`. Such a script runs in the page and can read the key in the URL fragment and
 the decrypted text: only point it at an origin you trust.
 `S3_SECRET_KEY` is read from env or YAML only, never from a flag.
+
+### Customisation
+
+Branding, theme and visible UI elements are configuration only; the defaults reproduce the stock
+look. Everything is applied once at startup to the embedded frontend (root HTML pages,
+`site.webmanifest`, `sitemap.xml`), so no code change or rebuild is needed.
+
+| Key (env form) | Default | Effect |
+|---|---|---|
+| `SITE_NAME` | `retyc-paste` | Name shown in the header, `<title>` suffix, `og:site_name`, JSON-LD, web manifest and the tab title of a paste. 1 to 64 characters, no control characters. The default keeps the two-tone logo text. Crypto domain strings are protocol, not branding, and never change. |
+| `FOOTER_TEXT` | `retyc-paste — an open-source project by` | Plain text of the footer (escaped). |
+| `FOOTER_LINK_TEXT`, `FOOTER_LINK_URL` | `Retyc`, `https://retyc.com/` | Footer link; an absolute `http(s)` URL. No link when either is empty. |
+| `BRANDING_DIR` | empty | Directory whose files replace the built-in root files of the same name. Allowed names: `logo.png`, `logo.svg`, `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `og.png`. Each file is read at startup (at most 2 MiB); other files are ignored with a warning. A `logo.svg` replaces `logo.png` in the header. |
+| `THEME` | `retyc` | Built-in colour preset: `retyc`, `emerald`, `violet`, `amber` or `slate`. A preset only overrides CSS custom properties. An unknown name fails the startup. |
+| `CUSTOM_CSS_FILE` | empty | Operator stylesheet (UTF-8, at most 256 KiB) served as the content-hashed, immutable same-origin asset `/assets/custom-<hash>.css`, linked after the theme. It is the way to build a fully custom theme: override the same custom properties (`--color-cornflower-blue-*` primary palette, `--color-jacaranda-*` secondary palette, `--band-bg`, `--band-bg-deep`, `--page-light-from`, `--page-light-to`, `--page-light-glow`, `--ui-*`). |
+| `DEFAULT_COLOR_SCHEME` | `dark` | `dark`, `light` or `system` (follows `prefers-color-scheme`). Used until a visitor picks a scheme with the toggle (stored in the browser). |
+| `UI_HIDE` | empty | Comma-separated list of elements to remove: `ai` (the "Use with AI" button, its dialog, the AI/MCP promo blocks of the home page and the WebMCP tool registration in the page), `about` (links, the `/about` page, which answers 404, and its sitemap entry), `docs` (same for `/docs`), `github` (GitHub links), `version` (footer version), `theme_toggle` (dark/light buttons), `footer` (the whole footer). Unknown values fail the startup. |
+
+`MCP_ENABLED` still alone governs the hosted `/mcp` endpoint, and `llms.txt` and
+`/api/v1/openapi.json` are not affected by `UI_HIDE`. `GET /api/v1/config` carries no branding.
 
 ## 9. Binary
 
