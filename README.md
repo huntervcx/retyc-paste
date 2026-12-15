@@ -148,6 +148,15 @@ Precedence: flags > environment (`RETYC_PASTE_*`) > optional YAML file (`--confi
 | `RETYC_PASTE_WEBMCP_ORIGIN_TRIAL` | | Comma-separated [Origin Trial](https://developer.chrome.com/docs/web-platform/origin-trials) tokens for WebMCP, sent as `Origin-Trial` headers on HTML pages |
 | `RETYC_PASTE_CSP` | strict same-origin policy | Full `Content-Security-Policy` header sent on every response. Every origin added can read decrypted pastes and keys: keep the default unless you trust it. |
 | `RETYC_PASTE_HEAD_HTML_FILE` | | Path of a file (e.g. a mounted volume or ConfigMap) whose content is added as is to the `<head>` of every HTML page: one or several `<script defer src="…"></script>` tags. Read once at startup. `RETYC_PASTE_CSP` still applies: inline scripts are refused by the default policy, and external origins must be allowed there. A script added this way runs in the page and can read keys and decrypted pastes: only use an origin you trust. |
+| `RETYC_PASTE_SITE_NAME` | `retyc-paste` | Name of the site: header, page titles, social cards, web manifest. See [Customisation](#customisation) |
+| `RETYC_PASTE_FOOTER_TEXT` | `retyc-paste — an open-source project by` | Footer text (plain text) |
+| `RETYC_PASTE_FOOTER_LINK_TEXT` | `Retyc` | Footer link label; no link when empty (set it from the YAML file or a flag, an empty environment variable counts as unset) |
+| `RETYC_PASTE_FOOTER_LINK_URL` | `https://retyc.com/` | Footer link target (absolute `http(s)` URL); no link when empty |
+| `RETYC_PASTE_BRANDING_DIR` | | Directory whose files replace the built-in logo, icons and social image (`logo.png`, `logo.svg`, `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `og.png`) |
+| `RETYC_PASTE_THEME` | `retyc` | Colour preset: `retyc`, `emerald`, `violet`, `amber` or `slate` |
+| `RETYC_PASTE_CUSTOM_CSS_FILE` | | Stylesheet (at most 256 KiB) served after the theme: override the CSS variables for a custom palette |
+| `RETYC_PASTE_DEFAULT_COLOR_SCHEME` | `dark` | `dark`, `light` or `system`; a visitor's own choice wins |
+| `RETYC_PASTE_UI_HIDE` | | Comma-separated elements to hide: `ai`, `about`, `docs`, `github`, `version`, `theme_toggle`, `footer` |
 | `RETYC_PASTE_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. `debug` adds the `client` (rate-limited address) and `peer` addresses to the request log, to check the reverse proxy setup; they are never logged otherwise |
 | `RETYC_PASTE_LOG_FORMAT` | `text` | `text` or `json` |
 
@@ -159,6 +168,45 @@ The proxy must set `X-Forwarded-For` itself (nginx: `proxy_set_header X-Forwarde
 $proxy_add_x_forwarded_for;`): it takes precedence over `X-Real-IP`, so a proxy that only sets
 `X-Real-IP` and passes the client's own `X-Forwarded-For` through lets clients choose their address.
 Limits are per IPv4 address or IPv6 /64; an IPv6 /48 as a whole gets 8 times the per-client budget.
+
+### Customisation
+
+Branding, colours and visible elements are configuration only: no code change, no rebuild, the
+same binary and container image. A YAML file (`--config`) is the easiest way to set them:
+
+```yaml
+site_name: Acme Paste
+footer_text: Run by the Acme platform team
+footer_link_text: Status page
+footer_link_url: https://status.acme.example/
+theme: emerald                  # retyc, emerald, violet, amber, slate
+default_color_scheme: system    # dark (default), light, system
+branding_dir: /etc/retyc-paste/branding
+custom_css_file: /etc/retyc-paste/custom.css
+ui_hide: [github, version, docs, about]
+```
+
+- `branding_dir` replaces the built-in files of the same name (only the names listed above are
+  read, other files are ignored with a warning). A `logo.svg` is used in the header instead of `logo.png`.
+- `theme` presets only override CSS custom properties. For a fully custom look, put the same
+  variables in `custom_css_file` (served as `/assets/custom-<hash>.css` after the theme), for example:
+
+  ```css
+  :root {
+    --color-cornflower-blue-400: #f472b6; /* primary, dark mode */
+    --color-cornflower-blue-600: #be185d; /* primary, light mode and gradients */
+    --band-bg: #2a0f1d;                   /* dark header and gradient start */
+    --band-bg-deep: #14060e;
+  }
+  ```
+
+  The presets in [`web/src/themes`](web/src/themes) list every variable they set (the whole
+  `--color-cornflower-blue-*` primary palette, `--color-jacaranda-*`, the page gradient).
+- `ui_hide` removes the elements entirely: `about` and `docs` also make their page answer 404 and
+  drop it from the sitemap; `ai` hides the "Use with AI" button and dialog, the AI promo blocks
+  and the in-page WebMCP tools (the hosted `/mcp` endpoint is governed by `RETYC_PASTE_MCP_ENABLED`).
+- The site name appears in the interface, titles and manifest; the long explanatory texts of the
+  About and Docs pages still describe retyc-paste.
 
 ### Health probes and metrics
 
