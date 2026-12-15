@@ -63,3 +63,23 @@ export function fmtDateTime(d: Date): string {
 
 /** Case-insensitive, language-aware comparison for labels. */
 export const compare = (a: string, b: string): number => a.localeCompare(b, locale());
+
+/** The `lang` cookie the language picker sets: a year, same-site, Secure over https. */
+export const languageCookie = (lang: string, secure: boolean): string =>
+  `lang=${lang}; Path=/; Max-Age=31536000; SameSite=Lax${secure ? "; Secure" : ""}`;
+
+/**
+ * Remembers the visitor's choice in a cookie and reloads the page in that language. A `lang` query
+ * parameter would win over the cookie, so it is dropped; the fragment (a paste's key) is kept.
+ */
+export function setLanguage(lang: string): void {
+  if (!/^[a-z]{2,3}$/.test(lang)) return;
+  document.cookie = languageCookie(lang, location.protocol === "https:");
+  const url = new URL(location.href);
+  if (url.searchParams.has("lang")) {
+    url.searchParams.delete("lang");
+    location.replace(url.href);
+  } else {
+    location.reload();
+  }
+}

@@ -4,7 +4,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const src = join(import.meta.dir, "../src");
-const FEATURES = ["ai", "about", "docs", "github", "version", "theme_toggle", "footer"];
+const FEATURES = ["ai", "about", "docs", "github", "version", "theme_toggle", "language_picker", "footer"];
 
 async function sources(): Promise<Record<string, string>> {
   const out: Record<string, string> = {};

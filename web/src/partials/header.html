@@ -9,6 +9,10 @@
       <!--ui:about--><a href="/about" class="nav-link">{{t:header.about}}</a><!--/ui:about-->
       <!--ui:docs--><a href="/docs" class="nav-link">{{t:header.docs}}</a><!--/ui:docs-->
       <!--ui:github--><a href="https://github.com/retyc/retyc-paste" class="btn btn-md btn-neutral btn-ghost btn-square max-sm:hidden" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">{{i si:github size-5 }}</a><!--/ui:github-->
+      <!--ui:language_picker--><span class="max-sm:hidden" x-data="langPicker">
+        <label for="lang-picker" class="sr-only">{{t:header.language}}</label>
+        <select id="lang-picker" class="field w-auto py-1.5" x-ref="select" @change="change">%%LANG_OPTIONS%%</select>
+      </span><!--/ui:language_picker-->
       <!--ui:theme_toggle--><span class="max-sm:hidden" x-data="themeToggle">
         <button type="button" class="btn btn-md btn-neutral btn-ghost btn-square" @click="toggle" aria-label="{{t:header.toggle_theme|attr}}" title="{{t:header.toggle_theme|attr}}">
           <span class="hidden dark:inline-flex">{{i sun size-5 }}</span>
@@ -26,6 +30,10 @@
       <!--ui:about--><li><a href="/about" class="mobile-menu-item">{{i info size-5 }} {{t:header.about}}</a></li><!--/ui:about-->
       <!--ui:docs--><li><a href="/docs" class="mobile-menu-item">{{i book-open size-5 }} {{t:header.docs}}</a></li><!--/ui:docs-->
       <!--ui:github--><li><a href="https://github.com/retyc/retyc-paste" class="mobile-menu-item" target="_blank" rel="noopener">{{i si:github size-5 }} GitHub {{i external-link size-4 ms-auto }}</a></li><!--/ui:github-->
+      <!--ui:language_picker--><li x-data="langPicker">
+        <label for="lang-picker-mobile" class="sr-only">{{t:header.language}}</label>
+        <select id="lang-picker-mobile" class="field" x-ref="select" @change="change">%%LANG_OPTIONS%%</select>
+      </li><!--/ui:language_picker-->
       <!--ui:theme_toggle--><li x-data="themeToggle">
         <button type="button" class="mobile-menu-item" @click="toggle">
           <span class="hidden items-center gap-3 dark:inline-flex">{{i sun size-5 }} {{t:header.light_mode}}</span>

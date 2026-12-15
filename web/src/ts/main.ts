@@ -1,7 +1,7 @@
 import Alpine from "@alpinejs/csp";
 import aiSetup from "./aisetup";
 import create from "./create";
-import { t } from "./i18n";
+import { locale, setLanguage, t } from "./i18n";
 import { copyText } from "./util";
 import view from "./view";
 import { browserEnv, initWebMCP } from "./webmcp";
@@ -30,6 +30,15 @@ Alpine.data("siteNav", (): SiteNav => ({
   },
   close() {
     this.open = false;
+  },
+}));
+// Header: language picker (a <select> of the enabled languages, written by the server).
+Alpine.data("langPicker", () => ({
+  init(this: { $refs: Record<string, HTMLSelectElement> }) {
+    this.$refs.select!.value = locale();
+  },
+  change(e: Event) {
+    setLanguage((e.target as HTMLSelectElement).value);
   },
 }));
 Alpine.data("themeToggle", () => ({
