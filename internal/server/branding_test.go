@@ -127,6 +127,18 @@ func TestSiteName(t *testing.T) {
 	}
 }
 
+func TestSiteNameQuotedAtBothEnds(t *testing.T) {
+	e := newEnv(t, func(c *config.Config) { c.SiteName = `"Quoted"` }, brandingFS())
+	m := e.do(t, "GET", "/site.webmanifest", nil, nil).Body.String()
+	if !strings.HasPrefix(m, `{"name":"\"Quoted\"","short_name":"\"Quoted\"",`) {
+		t.Errorf("manifest = %s", m)
+	}
+	var v map[string]any
+	if err := json.Unmarshal([]byte(m), &v); err != nil {
+		t.Errorf("manifest is not valid JSON: %v\n%s", err, m)
+	}
+}
+
 func TestFooterOptions(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) {
 		c.FooterText = `Run by <Acme> & co`

@@ -512,7 +512,7 @@ func (st *static) withBranding(cfg *config.Config, themeLinks, themeColor string
 	}
 	repl := strings.NewReplacer(
 		siteNamePlaceholder, html.EscapeString(cfg.SiteName),
-		siteNameJSONPlaceholder, strings.Trim(string(nameJSON), `"`),
+		siteNameJSONPlaceholder, string(nameJSON[1:len(nameJSON)-1]), // only the wrapping quotes
 		siteBrandPlaceholder, brand,
 		logoSrcPlaceholder, logo,
 		footerTextPlaceholder, html.EscapeString(cfg.FooterText),
