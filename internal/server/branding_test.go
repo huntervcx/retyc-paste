@@ -19,7 +19,7 @@ import (
 // brandingFS mimics the markup the frontend build produces for the branding options.
 func brandingFS() fstest.MapFS {
 	const page = `<!doctype html><html lang="en" class="dark" data-color-scheme-default="%%COLOR_SCHEME%%" data-ui-hide="%%UI_HIDE%%">` +
-		`<head><title>Home — %%SITE_NAME%%</title><meta name="application-name" content="%%SITE_NAME%%">` +
+		`<head><title>Home — %%SITE_NAME%%</title><meta name="theme-color" content="%%THEME_COLOR%%">%%ICON_LINKS%%<meta name="application-name" content="%%SITE_NAME%%">` +
 		`<link rel="stylesheet" href="/assets/app-1.css">` + "\n%%THEME_LINKS%%\n" +
 		`<script type="application/ld+json">{"name":"%%SITE_NAME_JSON%%"}</script></head><body>` +
 		`<a class="brand" aria-label="%%SITE_NAME%%"><img src="%%LOGO_SRC%%"><span>%%SITE_BRAND%%</span></a>` +
@@ -44,12 +44,21 @@ func brandingFS() fstest.MapFS {
 		"favicon.svg.br":             {Data: []byte("stale br")},
 		"favicon.svg.gz":             {Data: []byte("stale gz")},
 		"sitemap.xml":                {Data: []byte("<urlset><url><loc>%%ORIGIN%%/</loc></url><!--ui:about--><url><loc>%%ORIGIN%%/about</loc></url><!--/ui:about--><!--ui:docs--><url><loc>%%ORIGIN%%/docs</loc></url><!--/ui:docs--></urlset>")},
-		"site.webmanifest":           {Data: []byte(`{"name":"%%SITE_NAME_JSON%%","short_name":"%%SITE_NAME_JSON%%"}`)},
+		"site.webmanifest":           {Data: []byte(`{"name":"%%SITE_NAME_JSON%%","short_name":"%%SITE_NAME_JSON%%","icons":[` + "\n%%MANIFEST_ICONS%%\n" + `]}`)},
 		"themes.json":                {Data: []byte(`{"retyc":"","emerald":"/assets/theme-emerald-1.css"}`)},
-		"assets/theme-emerald-1.css": {Data: []byte(":root{--color-cornflower-blue-600:#047857}")},
+		"assets/theme-emerald-1.css": {Data: []byte(":root{--color-cornflower-blue-600:#047857;--band-bg: #0F2A24}")},
 		"assets/app-1.css":           {Data: []byte("body{}")},
 	}
 }
+
+// The icon markup of the stock look, which an unset logo_file must leave unchanged.
+const defaultIconLinks = `<link rel="icon" href="/favicon.ico" sizes="48x48">` + "\n" +
+	`<link rel="icon" href="/favicon.svg" type="image/svg+xml">` + "\n" +
+	`<link rel="apple-touch-icon" href="/apple-touch-icon.png">`
+
+const defaultManifestIcons = `    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }`
 
 func publicURL(c *config.Config) {
 	u, _ := config.Parse(map[string]string{"public_url": "https://paste.example.com"})
@@ -76,8 +85,16 @@ func TestBrandingDefaults(t *testing.T) {
 	if strings.Contains(body, "theme-emerald") {
 		t.Errorf("default theme adds a stylesheet:\n%s", body)
 	}
-	if m := e.do(t, "GET", "/site.webmanifest", nil, nil).Body.String(); m != `{"name":"retyc-paste","short_name":"retyc-paste"}` {
+	if m := e.do(t, "GET", "/site.webmanifest", nil, nil).Body.String(); m != `{"name":"retyc-paste","short_name":"retyc-paste","icons":[`+"\n"+defaultManifestIcons+"\n"+`]}` {
 		t.Errorf("manifest = %s", m)
+	}
+	for _, want := range []string{`<meta name="theme-color" content="#131a36">`, defaultIconLinks} {
+		if !strings.Contains(body, want) {
+			t.Errorf("default page lacks %q:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "colors-") {
+		t.Errorf("default look adds a colour stylesheet:\n%s", body)
 	}
 	if sm := e.do(t, "GET", "/sitemap.xml", nil, nil).Body.String(); !strings.Contains(sm, "/about</loc>") || !strings.Contains(sm, "/docs</loc>") {
 		t.Errorf("sitemap = %s", sm)
@@ -101,7 +118,7 @@ func TestSiteName(t *testing.T) {
 		t.Errorf("unescaped name or default brand:\n%s", body)
 	}
 	m := e.do(t, "GET", "/site.webmanifest", nil, nil).Body.String()
-	if m != `{"name":"Test \u0026 \"Co\" \u003cb\u003e%%VERSION%%","short_name":"Test \u0026 \"Co\" \u003cb\u003e%%VERSION%%"}` {
+	if !strings.HasPrefix(m, `{"name":"Test \u0026 \"Co\" \u003cb\u003e%%VERSION%%","short_name":"Test \u0026 \"Co\" \u003cb\u003e%%VERSION%%",`) {
 		t.Errorf("manifest = %s", m)
 	}
 	if w := e.do(t, "GET", "/no-such-page", nil, nil); w.Code != 404 {
