@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/json"
 	"io"
 	"io/fs"
 	"os"
@@ -321,6 +322,35 @@ func TestBuiltFrontend(t *testing.T) {
 	}
 	if m := def.do(t, "GET", "/site.webmanifest", nil, nil).Body.String(); !strings.Contains(m, `"name": "retyc-paste"`) {
 		t.Errorf("manifest = %s", m)
+	}
+
+	for _, want := range []string{`<meta name="theme-color" content="#131a36">`, defaultIconLinks} {
+		if !strings.Contains(home, want) {
+			t.Errorf("default home page lacks %q", want)
+		}
+	}
+	if m := def.do(t, "GET", "/site.webmanifest", nil, nil).Body.String(); !strings.Contains(m, `"icons": [`+"\n"+defaultManifestIcons+"\n  ]") {
+		t.Errorf("default manifest icons changed:\n%s", m)
+	}
+
+	// Colours and logo on the real pages: nothing left to replace, the logo is the header image and the favicon.
+	logo := svgLogo()
+	custom := newBuiltEnv(t, sub, func(c *config.Config) { publicURL(c); c.PrimaryColor = "#0f766e"; c.Logo = logo })
+	for _, p := range pages {
+		body := custom.do(t, "GET", p, nil, nil).Body.String()
+		if strings.Contains(body, "%%") {
+			t.Errorf("%s: placeholder left", p)
+		}
+		if p == "/" {
+			for _, want := range []string{`<meta name="theme-color" content="#0f766e">`, `src="/logo.svg"`, `<link rel="icon" href="/logo.svg" type="image/svg+xml">`, "/assets/colors-"} {
+				if !strings.Contains(body, want) {
+					t.Errorf("home page lacks %q", want)
+				}
+			}
+		}
+	}
+	if m := custom.do(t, "GET", "/site.webmanifest", nil, nil).Body.String(); json.Unmarshal([]byte(m), new(map[string]any)) != nil {
+		t.Errorf("manifest is not JSON:\n%s", m)
 	}
 
 	hides := [][]string{nil, config.UIFeatures, {"ai"}, {"about"}, {"docs"}, {"footer"}, {"github", "version"}, {"theme_toggle"}}

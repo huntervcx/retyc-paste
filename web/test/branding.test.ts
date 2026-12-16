@@ -60,3 +60,26 @@ test("color scheme: stored choice, then instance default, dark when unset", asyn
   expect(await runTheme("light", "dark", false)).toBe(true);
   expect(await runTheme("dark", "light", true)).toBe(false);
 });
+
+test("the server finds the theme colour, icons and manifest icons to rewrite", async () => {
+  const layout = await Bun.file(join(src, "layout.html")).text();
+  expect(layout).toContain('<meta name="theme-color" content="%%THEME_COLOR%%">');
+  expect(layout).toContain("%%ICON_LINKS%%");
+  expect(layout).not.toMatch(/<link rel="(icon|apple-touch-icon)"/);
+  const manifest = await Bun.file(join(src, "static/site.webmanifest")).text();
+  expect(manifest).toContain("%%MANIFEST_ICONS%%");
+  // The stock icons, as the server writes them when no logo_file is set, make a valid manifest.
+  const icons = [
+    { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    { src: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
+  ];
+  const json = JSON.parse(manifest.replace("%%MANIFEST_ICONS%%", icons.map((i) => JSON.stringify(i)).join(",")).replace(/%%SITE_NAME_JSON%%/g, "x"));
+  expect(json.icons).toEqual(icons);
+});
+
+test("presets set --band-bg as #rrggbb: it is their theme-color", async () => {
+  const dir = join(src, "themes");
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".css")))
+    expect(await Bun.file(join(dir, f)).text(), f).toMatch(/--band-bg:\s*#[0-9a-fA-F]{6};/);
+});
